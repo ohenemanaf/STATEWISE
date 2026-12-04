@@ -201,7 +201,7 @@ function subsetKey(subset: StateId[]): string {
 
 export function totalize(a: Automaton, alphabetOverride?: string[]): Automaton {
   const alphabet = [...new Set(alphabetOverride ?? (a.alphabet.length ? a.alphabet : symbolsIn(a)))];
-  if (alphabet.length === 0) return cloneAutomaton(a);
+  if (alphabet.length === 0) return cloneAutomaton({ ...a, alphabet });
 
   const missing = new Map<StateId, Set<string>>();
   for (const s of a.states) missing.set(s, new Set(alphabet));
@@ -209,7 +209,7 @@ export function totalize(a: Automaton, alphabetOverride?: string[]): Automaton {
     missing.get(t.from)?.delete(t.symbol);
   }
   const needsTrap = [...missing.values()].some((set) => set.size > 0);
-  if (!needsTrap) return cloneAutomaton(a);
+  if (!needsTrap) return cloneAutomaton({ ...a, alphabet });
 
   const trap = freshId(a.states, "trap");
   const transitions: Transition[] = a.transitions.map((t) => ({ ...t }));
@@ -335,7 +335,7 @@ function product(
 ): Automaton {
   const da = isDeterministic(a) ? a : toDFA(a).automaton;
   const db = isDeterministic(b) ? b : toDFA(b).automaton;
-  const alphabet = [...new Set([...symbolsIn(da), ...symbolsIn(db)])];
+  const alphabet = [...new Set([...da.alphabet, ...db.alphabet, ...symbolsIn(da), ...symbolsIn(db)])];
   const ta = totalize(da, alphabet);
   const tb = totalize(db, alphabet);
   const acceptSetA = new Set(ta.accepts);

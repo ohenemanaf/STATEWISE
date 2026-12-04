@@ -168,6 +168,17 @@ describe("subset construction", () => {
 });
 
 describe("totalization", () => {
+  it("keeps the inferred alphabet when a complete DFA needs no trap state", () => {
+    const original = mk(["s", "f"], "s", ["f"], [
+      ["s", "a", "f"], ["f", "a", "f"],
+    ], []);
+    const total = totalize(original);
+    expect(total.alphabet).toEqual(["a"]);
+    expect(total.states).toEqual(["s", "f"]);
+    expect(original.alphabet).toEqual([]);
+    expect(totalize({ ...original, alphabet: ["a", "b"] }, ["a"]).alphabet).toEqual(["a"]);
+  });
+
   it("adds a trap state and keeps the language", () => {
     const partial = mk(["s0", "s1"], "s0", ["s1"], [["s0", "a", "s1"]], ["a", "b"]);
     const total = totalize(partial);
@@ -181,6 +192,17 @@ describe("totalization", () => {
 });
 
 describe("minimization", () => {
+  it("preserves the language of a complete DFA with an inferred alphabet", () => {
+    const original = mk(["s", "f"], "s", ["f"], [
+      ["s", "a", "f"], ["f", "a", "f"],
+    ], []);
+    const minimized = minimizeDFA(original);
+    expect(minimized.alphabet).toEqual(["a"]);
+    for (const input of ["", "a", "aa", "aaa", "b"]) {
+      expect(accepts(minimized, input), input).toBe(accepts(original, input));
+    }
+  });
+
   it("merges equivalent states and preserves language", () => {
     const redundant = mk(
       ["q0", "q1", "q2", "q3"],
@@ -207,6 +229,21 @@ describe("minimization", () => {
 });
 
 describe("language operations", () => {
+  it("preserves declared symbols with no transitions in union and intersection", () => {
+    const a = mk(["a0"], "a0", ["a0"], [], ["a"]);
+    const b = mk(["b0"], "b0", ["b0"], [], ["b"]);
+    for (const combined of [unionDFA(a, b), intersectionDFA(a, b)]) {
+      expect(combined.alphabet).toEqual(["a", "b"]);
+      expect(accepts(combined, "")).toBe(true);
+      const inverse = complement(combined);
+      expect(accepts(inverse, "")).toBe(false);
+      for (const input of ["a", "b", "aa", "ab", "ba", "bb"]) {
+        expect(accepts(combined, input), input).toBe(false);
+        expect(accepts(inverse, input), input).toBe(true);
+      }
+    }
+  });
+
   it("complement rejects exactly the original language", () => {
     const c = complement(dfaEndsAb);
     for (const s of ["", "a", "b", "ab", "aab", "bab", "ba", "abb", "aaab"]) {

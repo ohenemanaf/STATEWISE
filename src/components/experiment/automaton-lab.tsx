@@ -7,6 +7,7 @@ import {
   type Automaton,
   type Transition,
 } from "@/engine/automata/automaton";
+import { normalizeTransitionSymbol } from "@/lib/transition-symbol";
 
 /* ------------------------------------------------------------------ *
  * Types & constants
@@ -38,12 +39,6 @@ const H = 560;
 
 function clamp(v: number, lo: number, hi: number) {
   return Math.min(hi, Math.max(lo, v));
-}
-
-function normalizeSymbol(raw: string) {
-  const s = (raw || "").trim();
-  if (s === "" || s === "ε" || s.toLowerCase() === "eps" || s.toLowerCase() === "epsilon") return EPS;
-  return s;
 }
 
 /* ------------------------------------------------------------------ *
@@ -204,6 +199,7 @@ export function AutomatonLab() {
   const [mode, setMode] = useState<Mode>("select");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [symbol, setSymbol] = useState("a");
+  const normalizedSymbol = normalizeTransitionSymbol(symbol);
   const [input, setInput] = useState("aab");
   const [stepIndex, setStepIndex] = useState(0);
   const [running, setRunning] = useState(false);
@@ -274,7 +270,13 @@ export function AutomatonLab() {
     return best;
   }
 
+  function resetPlayback() {
+    setStepIndex(0);
+    setRunning(false);
+  }
+
   function addNode(x: number, y: number) {
+    resetPlayback();
     const label = "q" + labelCounter.current++;
     setNodes((ns) => [
       ...ns,
@@ -283,6 +285,7 @@ export function AutomatonLab() {
   }
 
   function removeState(id: string) {
+    resetPlayback();
     setNodes((ns) => ns.filter((n) => n.id !== id));
     setTransitions((ts) => ts.filter((t) => t.from !== id && t.to !== id));
     setSelectedId((s) => (s === id ? null : s));
@@ -311,7 +314,10 @@ export function AutomatonLab() {
         return;
       }
       const el = edgeLabels.find((l) => Math.hypot(p.x - l.x, p.y - l.y) <= 18);
-      if (el) setTransitions((ts) => ts.filter((t) => t.from + "->" + t.to !== el.key));
+      if (el) {
+        resetPlayback();
+        setTransitions((ts) => ts.filter((t) => t.from + "->" + t.to !== el.key));
+      }
       return;
     }
     if (mode === "state") {
@@ -319,7 +325,7 @@ export function AutomatonLab() {
       return;
     }
     if (mode === "transition") {
-      if (hit) setDrag({ type: "transition", from: hit.id, x: p.x, y: p.y });
+      if (hit && normalizedSymbol !== null) setDrag({ type: "transition", from: hit.id, x: p.x, y: p.y });
       return;
     }
     // select / move
@@ -350,7 +356,10 @@ export function AutomatonLab() {
     if (drag.type === "transition") {
       const p = toLocal(e);
       const hit = stateAt(p);
-      if (hit) setTransitions((ts) => [...ts, { from: drag.from, symbol: normalizeSymbol(symbol), to: hit.id }]);
+      if (hit && normalizedSymbol !== null) {
+        resetPlayback();
+        setTransitions((ts) => [...ts, { from: drag.from, symbol: normalizedSymbol, to: hit.id }]);
+      }
     }
     setDrag(null);
   }
@@ -358,22 +367,24 @@ export function AutomatonLab() {
   /* ----- simulation controls ----- */
 
   function stepForward() {
-    if (sim) setStepIndex((i) => Math.min(i + 1, sim.steps.length - 1));
+    if (!sim) return;
+    setRunning(false);
+    setStepIndex((i) => Math.min(i + 1, sim.steps.length - 1));
   }
 
   function run() {
-    if (running) return;
+    if (running || !sim) return;
     setStepIndex(0);
-    setRunning(true);
+    setRunning(sim.steps.length > 1);
   }
 
   useEffect(() => {
-    if (!running || !sim) return;
-    if (stepIndex >= sim.steps.length - 1) {
-      setRunning(false);
-      return;
-    }
-    const t = setTimeout(() => setStepIndex((i) => Math.min(i + 1, sim.steps.length - 1)), 650);
+    if (!running || !sim || stepIndex >= sim.steps.length - 1) return;
+    const t = setTimeout(() => {
+      const next = Math.min(stepIndex + 1, sim.steps.length - 1);
+      setStepIndex(next);
+      if (next === sim.steps.length - 1) setRunning(false);
+    }, 650);
     return () => clearTimeout(t);
   }, [running, stepIndex, sim]);
 
@@ -529,9 +540,16 @@ export function AutomatonLab() {
               value={symbol}
               onChange={(e) => setSymbol(e.target.value)}
               className="w-16 rounded-md border border-slate-300 px-2 py-1 text-sm"
+              aria-invalid={normalizedSymbol === null}
+              aria-describedby={normalizedSymbol === null ? "transition-symbol-error" : undefined}
               title="Symbol for the next transition. Leave empty (or type ε / eps) for an epsilon transition."
             />
           </label>
+          {normalizedSymbol === null && (
+            <p id="transition-symbol-error" role="alert" className="mt-2 text-xs text-red-600">
+              Use one symbol, or leave empty / type ε for an epsilon transition.
+            </p>
+          )}
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4">
@@ -548,6 +566,7 @@ export function AutomatonLab() {
           </div>
           <button
             onClick={() => {
+              resetPlayback();
               setNodes([]);
               setTransitions([]);
               setSelectedId(null);
@@ -575,14 +594,16 @@ export function AutomatonLab() {
           </label>
           <div className="mt-3 flex gap-2">
             <button
+              disabled={!sim}
               onClick={stepForward}
-              className="flex-1 rounded-md bg-accent px-2 py-1.5 text-sm font-semibold text-white hover:opacity-90"
+              className="flex-1 rounded-md bg-accent px-2 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
             >
               Step
             </button>
             <button
+              disabled={!sim || running}
               onClick={run}
-              className="flex-1 rounded-md bg-accent px-2 py-1.5 text-sm font-semibold text-white hover:opacity-90"
+              className="flex-1 rounded-md bg-accent px-2 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
             >
               Run ▶
             </button>
@@ -614,16 +635,20 @@ export function AutomatonLab() {
           <div className="mt-2 flex flex-col gap-1.5">
             <button
               disabled={!selected}
-              onClick={() => setNodes((ns) => ns.map((n) => ({ ...n, start: n.id === selectedId })))}
+              onClick={() => {
+                resetPlayback();
+                setNodes((ns) => ns.map((n) => ({ ...n, start: n.id === selectedId })));
+              }}
               className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
             >
               Make start
             </button>
             <button
               disabled={!selected}
-              onClick={() =>
-                setNodes((ns) => ns.map((n) => (n.id === selectedId ? { ...n, accept: !n.accept } : n)))
-              }
+              onClick={() => {
+                resetPlayback();
+                setNodes((ns) => ns.map((n) => (n.id === selectedId ? { ...n, accept: !n.accept } : n)));
+              }}
               className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
             >
               Toggle accept
