@@ -1,31 +1,44 @@
+"use client";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Icon, type IconName } from "./icon";
 import { Logo } from "./logo";
 
-const links = [
-  { href: "/learn", label: "Learn" },
-  { href: "/experiment", label: "Experiment" },
-  { href: "/mistakes", label: "Mistakes" },
-  { href: "/cheats", label: "Cheat codes" },
+const links: { href: string; label: string; icon: IconName }[] = [
+  { href: "/learn", label: "Learn", icon: "book" },
+  { href: "/experiment", label: "Sandbox", icon: "lab" },
+  { href: "/mistakes", label: "Mistakes", icon: "bulb" },
+  { href: "/cheats", label: "Cheat codes", icon: "grid" },
 ];
-
 export function SiteHeader() {
+  const pathname = usePathname();
   return (
-    <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3">
-        <Link href="/" className="text-slate-900">
+    <header className="site-header">
+      <div className="header-inner">
+        <Link href="/" aria-label="Statewise home" className="brand-link">
           <Logo />
         </Link>
-        <nav className="flex items-center gap-1">
+        <nav aria-label="Main navigation" className="main-nav">
           {links.map((l) => (
             <Link
               key={l.href}
               href={l.href}
-              className="rounded-md px-3 py-1.5 text-sm text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              aria-current={pathname.startsWith(l.href) ? "page" : undefined}
             >
-              {l.label}
+              <Icon name={l.icon} size={18} />
+              <span>{l.label}</span>
             </Link>
           ))}
         </nav>
+        <a
+          className="source-link"
+          href="https://github.com/ohenemanaf/STATEWISE"
+          target="_blank"
+          rel="noreferrer"
+        >
+          <Icon name="code" size={17} />
+          Source<span className="sr-only"> (opens in a new tab)</span>
+        </a>
       </div>
     </header>
   );

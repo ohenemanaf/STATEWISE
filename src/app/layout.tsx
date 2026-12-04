@@ -1,22 +1,41 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import localFont from "next/font/local";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
 import "./globals.css";
-
+const sans = localFont({
+  src: "../../fonts/schibsted-grotesk-latin.woff2",
+  variable: "--font-schibsted",
+  weight: "400 900",
+  display: "swap",
+});
+const mono = localFont({
+  src: "../../fonts/jetbrains-mono-latin.woff2",
+  variable: "--font-jetbrains",
+  weight: "100 800",
+  display: "swap",
+});
 export const metadata: Metadata = {
   metadataBase: new URL("https://statewise.vercel.app"),
-  title: { default: "Statewise: draw an automaton, watch it run", template: "%s · Statewise" },
+  title: {
+    default: "Statewise: make sense of finite automata",
+    template: "%s · Statewise",
+  },
   description:
-    "Draw finite automata (DFA, NFA, ε-NFA) and watch a token simulate through the states you drew. Learn with lessons, a sandbox, common mistakes and cheat codes.",
+    "Learn finite automata by building them. Draw states, follow each symbol, and see why a string is accepted. Free lessons, an interactive sandbox, and a clear reference.",
 };
-
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <body className="flex min-h-dvh flex-col bg-slate-50 text-slate-900 antialiased">
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+      <body>
+        <a href="#main" className="skip-link">
+          Skip to content
+        </a>
         <SiteHeader />
-        <main className="flex-1">{children}</main>
+        <main id="main" tabIndex={-1}>
+          {children}
+        </main>
         <SiteFooter />
       </body>
     </html>

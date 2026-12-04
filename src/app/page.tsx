@@ -1,72 +1,137 @@
 import Link from "next/link";
+import { MachinePreview } from "@/components/home/machine-preview";
+import { Icon, type IconName } from "@/components/site/icon";
+import { modules } from "@/content/modules";
+import { mistakes } from "@/content/mistakes";
+import { cheats } from "@/content/cheats";
 
-const modes = [
+const modes: {
+  href: string;
+  title: string;
+  body: string;
+  meta: string;
+  icon: IconName;
+}[] = [
   {
     href: "/learn",
-    title: "Learn",
-    body: "Short lessons that end in a “try it” — draw and simulate as soon as the idea lands.",
+    title: "Learn the essentials",
+    body: "Start with a state. Build up to a whole machine, with something to try in every lesson.",
+    meta: `${modules.reduce((n, m) => n + m.lessons.length, 0)} short lessons`,
+    icon: "book",
   },
   {
     href: "/experiment",
-    title: "Experiment",
-    body: "A sandbox: draw states and arrows, then watch a token walk through the machine.",
+    title: "Make it your own",
+    body: "Draw states, connect transitions, and watch your string move through the machine.",
+    meta: "An open sandbox",
+    icon: "lab",
   },
   {
     href: "/mistakes",
-    title: "Mistakes",
-    body: "The errors that catch almost everyone — the trap state, ε, and nondeterminism.",
+    title: "Untangle a mistake",
+    body: "Trap states, epsilon, nondeterminism. Understand the little things that trip us up.",
+    meta: `${mistakes.length} common misconceptions`,
+    icon: "bulb",
   },
   {
     href: "/cheats",
-    title: "Cheat codes",
-    body: "A searchable reference, plus the regex ↔ NFA ↔ DFA Rosetta Stone.",
+    title: "Find that one thing",
+    body: "A clear reference for the symbols, definitions, and connections you need.",
+    meta: `${cheats.length} searchable concepts`,
+    icon: "grid",
   },
 ];
-
 export default function HomePage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12">
-      <section className="max-w-3xl">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-          Draw an automaton, watch it run.
-        </h1>
-        <p className="mt-4 text-lg text-slate-600">
-          Statewise turns finite automata into something you can touch. Draw states and
-          transitions, mark the start and the double circle, then type a string and watch a
-          token travel — accepting or rejecting as it goes.
-        </p>
-        <p className="mt-3 text-slate-600">
-          The same machine can be read as a <strong>regex</strong>, an <strong>NFA</strong> and a{" "}
-          <strong>DFA</strong>. Statewise shows all three, the way Truthwise showed one truth
-          table four ways.
-        </p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Link
-            href="/experiment"
-            className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90"
-          >
-            Open the sandbox
-          </Link>
-          <Link
-            href="/learn"
-            className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"
-          >
-            Start learning
-          </Link>
+    <div className="container">
+      <section className="hero">
+        <div>
+          <p className="eyebrow">
+            <Icon name="connect" />
+            Finite automata, made visible
+          </p>
+          <h1>
+            See the string.
+            <br />
+            <span>Understand the machine.</span>
+          </h1>
+          <p className="lede">
+            States and arrows make more sense when you can see them work. Build
+            a machine, follow every symbol, and discover why a string is
+            accepted.
+          </p>
+          <div className="hero-actions">
+            <Link
+              className="button primary"
+              href="/learn/drawing-automata/states-and-start"
+            >
+              <Icon name="book" size={18} />
+              Start learning
+            </Link>
+            <Link className="button" href="/experiment">
+              <Icon name="lab" size={18} />
+              Try the sandbox
+            </Link>
+          </div>
+          <p className="hero-assurance">
+            <Icon name="shield" size={15} />
+            Free. No sign-up. Everything runs in your browser.
+          </p>
+        </div>
+        <MachinePreview />
+      </section>
+      <section className="pathways" aria-labelledby="choose-path">
+        <div className="section-heading">
+          <div>
+            <h2 id="choose-path">A way in, wherever you are.</h2>
+            <p>Follow a lesson, experiment freely, or look something up.</p>
+          </div>
+          <span className="badge">Built for understanding</span>
+        </div>
+        <div className="pathway-grid">
+          {modes.map((m) => (
+            <Link href={m.href} className="pathway-card" key={m.href}>
+              <span className="icon-tile">
+                <Icon name={m.icon} size={23} />
+              </span>
+              <div>
+                <h3>{m.title}</h3>
+                <p>{m.body}</p>
+              </div>
+              <span className="card-meta">
+                {m.meta}
+                <Icon name="chevron" size={16} />
+              </span>
+            </Link>
+          ))}
         </div>
       </section>
-
-      <section className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {modes.map((m) => (
-          <Link
-            key={m.href}
-            href={m.href}
-            className="rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-slate-300 hover:bg-slate-50"
-          >
-            <h2 className="font-semibold">{m.title}</h2>
-            <p className="mt-2 text-sm text-slate-600">{m.body}</p>
-          </Link>
-        ))}
+      <section className="concept-strip" aria-label="The three building blocks">
+        <div>
+          <h2>
+            Just a few marks.
+            <br />A whole new way to think.
+          </h2>
+          <p>You already have everything you need to begin.</p>
+        </div>
+        <div className="concept-item">
+          <Icon name="circle" size={26} />
+          <div>
+            States<small>Where the machine can be</small>
+          </div>
+        </div>
+        <div className="concept-item">
+          <Icon name="connect" size={26} />
+          <div>
+            Transitions<small>What happens on a symbol</small>
+          </div>
+        </div>
+        <div className="concept-item">
+          <Icon name="accept" size={26} />
+          <div>
+            Accepting states<small>Where a string says yes</small>
+          </div>
+        </div>
       </section>
     </div>
   );

@@ -1,29 +1,41 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { mistakes } from "@/content/mistakes";
-
-export const metadata: Metadata = { title: "Mistakes" };
-
-export default function MistakesIndex() {
+import { Icon, type IconName } from "@/components/site/icon";
+export const metadata: Metadata = { title: "Learn from mistakes" };
+const icons: IconName[] = ["accept", "connect", "step", "reset"];
+export default function MistakesPage() {
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10">
-      <h1 className="text-2xl font-bold tracking-tight">Learn from mistakes</h1>
-      <p className="mt-2 text-slate-600">
-        The errors that catch almost everyone — the tempting reasoning, and what is actually going on.
-      </p>
-      <ul className="mt-6 grid gap-3">
-        {mistakes.map((m) => (
-          <li key={m.slug}>
-            <Link
-              href={`/mistakes/${m.slug}`}
-              className="block rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-slate-300 hover:bg-slate-50"
-            >
-              <span className="font-medium">{m.title}</span>
-              <span className="mt-1 block text-sm text-slate-600">{m.intuition}</span>
-            </Link>
-          </li>
+    <div className="container">
+      <header className="page-heading">
+        <p className="eyebrow">
+          <Icon name="bulb" />A different way to understand
+        </p>
+        <h1>Getting stuck is part of learning.</h1>
+        <p className="lede">
+          A few ideas sound right until you watch the machine. Let’s untangle
+          the common ones, one misconception at a time.
+        </p>
+      </header>
+      <div className="mistake-grid">
+        {mistakes.map((m, i) => (
+          <Link
+            href={`/mistakes/${m.slug}`}
+            key={m.slug}
+            className="mistake-card"
+          >
+            <span className="icon-tile">
+              <Icon name={icons[i % icons.length]} size={23} />
+            </span>
+            <h2 style={{ fontSize: "1.15rem" }}>{m.title}</h2>
+            <p>{m.intuition}</p>
+            <span className="text-link">
+              See what’s really happening
+              <Icon name="chevron" size={16} />
+            </span>
+          </Link>
         ))}
-      </ul>
+      </div>
     </div>
   );
 }

@@ -1,12 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import {
   EPS,
+  isDeterministic,
   simulate,
   type Automaton,
   type Transition,
 } from "@/engine/automata/automaton";
+import { Icon, type IconName } from "@/components/site/icon";
 import { normalizeTransitionSymbol } from "@/lib/transition-symbol";
 
 /* ------------------------------------------------------------------ *
@@ -137,7 +145,10 @@ function normalEdgeViz(f: Node, t: Node, reverse: boolean): EdgeViz {
   const ht = 0.8;
   const hx = quad(f.x, cx, t.x, ht);
   const hy = quad(f.y, cy, t.y, ht);
-  const angle = Math.atan2(quadTan(f.y, cy, t.y, ht), quadTan(f.x, cx, t.x, ht));
+  const angle = Math.atan2(
+    quadTan(f.y, cy, t.y, ht),
+    quadTan(f.x, cx, t.x, ht),
+  );
   const lx = quad(f.x, cx, t.x, 0.5);
   const ly = quad(f.y, cy, t.y, 0.5);
   const lpad = off > 0 ? 12 : -12;
@@ -181,7 +192,14 @@ function buildEdgeGroups(transitions: Transition[]): EdgeGroup[] {
   const groups = new Map<string, EdgeGroup>();
   for (const tr of transitions) {
     const key = tr.from + "->" + tr.to;
-    if (!groups.has(key)) groups.set(key, { key, from: tr.from, to: tr.to, symbols: [], transitions: [] });
+    if (!groups.has(key))
+      groups.set(key, {
+        key,
+        from: tr.from,
+        to: tr.to,
+        symbols: [],
+        transitions: [],
+      });
     const g = groups.get(key)!;
     g.symbols.push(tr.symbol);
     g.transitions.push(tr);
@@ -195,7 +213,11 @@ function buildEdgeGroups(transitions: Transition[]): EdgeGroup[] {
 
 export function AutomatonLab() {
   const [nodes, setNodes] = useState<Node[]>(presets["dfa-ab"].nodes);
-  const [transitions, setTransitions] = useState<Transition[]>(presets["dfa-ab"].transitions);
+  const [transitions, setTransitions] = useState<Transition[]>(
+    presets["dfa-ab"].transitions,
+  );
+  const [presetName, setPresetName] = useState("dfa-ab");
+  const [targetId, setTargetId] = useState("");
   const [mode, setMode] = useState<Mode>("select");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [symbol, setSymbol] = useState("a");
@@ -211,19 +233,29 @@ export function AutomatonLab() {
     const start = nodes.find((n) => n.start)?.id ?? "";
     return {
       states: nodes.map((n) => n.id),
-      alphabet: [...new Set(transitions.map((t) => t.symbol).filter((s) => s !== EPS))],
+      alphabet: [
+        ...new Set(transitions.map((t) => t.symbol).filter((s) => s !== EPS)),
+      ],
       start,
       accepts: nodes.filter((n) => n.accept).map((n) => n.id),
       transitions,
     };
   }, [nodes, transitions]);
 
-  const sim = useMemo(() => (automaton.start ? simulate(automaton, input) : null), [automaton, input]);
+  const sim = useMemo(
+    () => (automaton.start ? simulate(automaton, input) : null),
+    [automaton, input],
+  );
   const idx = sim ? Math.min(stepIndex, sim.steps.length - 1) : 0;
   const active = sim ? sim.steps[idx].active : [];
   const activeSet = new Set(active);
   const usedKeys = useMemo(
-    () => new Set((sim ? sim.steps[idx].used : []).map((t) => `${t.from}\u0000${t.symbol}\u0000${t.to}`)),
+    () =>
+      new Set(
+        (sim ? sim.steps[idx].used : []).map(
+          (t) => `${t.from}\u0000${t.symbol}\u0000${t.to}`,
+        ),
+      ),
     [sim, idx],
   );
 
@@ -240,7 +272,11 @@ export function AutomatonLab() {
         const v = selfLoopViz(f);
         out.push({ x: v.label.x, y: v.label.y, key: g.key });
       } else {
-        const v = normalEdgeViz(f, t, groups.some((o) => o.from === t.id && o.to === f.id));
+        const v = normalEdgeViz(
+          f,
+          t,
+          groups.some((o) => o.from === t.id && o.to === f.id),
+        );
         out.push({ x: v.label.x, y: v.label.y, key: g.key });
       }
     }
@@ -271,6 +307,7 @@ export function AutomatonLab() {
   }
 
   function resetPlayback() {
+    setPresetName("");
     setStepIndex(0);
     setRunning(false);
   }
@@ -278,9 +315,17 @@ export function AutomatonLab() {
   function addNode(x: number, y: number) {
     resetPlayback();
     const label = "q" + labelCounter.current++;
+    setSelectedId(label);
     setNodes((ns) => [
       ...ns,
-      { id: label, x: clamp(x, R, W - R), y: clamp(y, R, H - R), label, start: ns.length === 0, accept: false },
+      {
+        id: label,
+        x: clamp(x, R, W - R),
+        y: clamp(y, R, H - R),
+        label,
+        start: ns.length === 0,
+        accept: false,
+      },
     ]);
   }
 
@@ -293,6 +338,8 @@ export function AutomatonLab() {
 
   function loadPreset(name: keyof typeof presets) {
     const p = presets[name];
+    setPresetName(name);
+    setTargetId("");
     setNodes(p.nodes);
     setTransitions(p.transitions);
     setSelectedId(null);
@@ -316,7 +363,9 @@ export function AutomatonLab() {
       const el = edgeLabels.find((l) => Math.hypot(p.x - l.x, p.y - l.y) <= 18);
       if (el) {
         resetPlayback();
-        setTransitions((ts) => ts.filter((t) => t.from + "->" + t.to !== el.key));
+        setTransitions((ts) =>
+          ts.filter((t) => t.from + "->" + t.to !== el.key),
+        );
       }
       return;
     }
@@ -325,7 +374,8 @@ export function AutomatonLab() {
       return;
     }
     if (mode === "transition") {
-      if (hit && normalizedSymbol !== null) setDrag({ type: "transition", from: hit.id, x: p.x, y: p.y });
+      if (hit && normalizedSymbol !== null)
+        setDrag({ type: "transition", from: hit.id, x: p.x, y: p.y });
       return;
     }
     // select / move
@@ -343,12 +393,30 @@ export function AutomatonLab() {
     if (drag.type === "move") {
       setNodes((ns) =>
         ns.map((n) =>
-          n.id === drag.id ? { ...n, x: clamp(p.x - drag.dx, R, W - R), y: clamp(p.y - drag.dy, R, H - R) } : n,
+          n.id === drag.id
+            ? {
+                ...n,
+                x: clamp(p.x - drag.dx, R, W - R),
+                y: clamp(p.y - drag.dy, R, H - R),
+              }
+            : n,
         ),
       );
     } else if (drag.type === "transition") {
       setDrag({ ...drag, x: p.x, y: p.y });
     }
+  }
+
+  function addTransition(from: string, to: string) {
+    if (normalizedSymbol === null) return;
+    resetPlayback();
+    setTransitions((ts) =>
+      ts.some(
+        (t) => t.from === from && t.to === to && t.symbol === normalizedSymbol,
+      )
+        ? ts
+        : [...ts, { from, to, symbol: normalizedSymbol }],
+    );
   }
 
   function onPointerUp(e: ReactPointerEvent<SVGSVGElement>) {
@@ -357,8 +425,7 @@ export function AutomatonLab() {
       const p = toLocal(e);
       const hit = stateAt(p);
       if (hit && normalizedSymbol !== null) {
-        resetPlayback();
-        setTransitions((ts) => [...ts, { from: drag.from, symbol: normalizedSymbol, to: hit.id }]);
+        addTransition(drag.from, hit.id);
       }
     }
     setDrag(null);
@@ -373,8 +440,12 @@ export function AutomatonLab() {
   }
 
   function run() {
-    if (running || !sim) return;
-    setStepIndex(0);
+    if (!sim) return;
+    if (running) {
+      setRunning(false);
+      return;
+    }
+    if (stepIndex >= sim.steps.length - 1) setStepIndex(0);
     setRunning(sim.steps.length > 1);
   }
 
@@ -389,280 +460,564 @@ export function AutomatonLab() {
   }, [running, stepIndex, sim]);
 
   const finalStep = sim ? idx === sim.steps.length - 1 : false;
-  const statusText = !sim
-    ? "Draw a start state and a few transitions, then simulate."
-    : input.length === 0
-      ? `${sim.accepted ? "ACCEPT ✅" : "REJECT ❌"} · input is ε (empty string)`
-      : `${finalStep ? (sim.accepted ? "ACCEPT ✅" : "REJECT ❌") : "running…"} · read ${Math.min(idx, input.length)}/${input.length} · active {${active.slice().sort().join(", ") || "∅"}}`;
-
   const selected = selectedId ? nodeMap.get(selectedId) : null;
 
   /* ----- render ----- */
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
-      {/* canvas */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <div className="relative aspect-[12/7] w-full">
-          <svg
-            ref={svgRef}
-            viewBox="0 0 960 560"
-            className="lab-grid absolute inset-0 h-full w-full touch-none"
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerLeave={() => setDrag(null)}
-            style={{ cursor: mode === "select" ? "default" : mode === "delete" ? "not-allowed" : "crosshair" }}
-          >
-            {/* edges */}
-            {groups.map((g) => {
-              const f = nodeMap.get(g.from);
-              const t = nodeMap.get(g.to);
-              if (!f || !t) return null;
-              const isActive = g.transitions.some((tr) => usedKeys.has(`${tr.from}\u0000${tr.symbol}\u0000${tr.to}`));
-              const color = isActive ? "#16a34a" : "#64748b";
-              const label = g.symbols.slice().sort().join(",");
-              if (f.id === t.id) {
-                const v = selfLoopViz(f);
-                return (
-                  <g key={g.key}>
-                    <circle cx={v.cx} cy={v.cy} r={v.r} fill="none" stroke={color} strokeWidth={2} />
-                    <polygon points={arrowPoints(v.arrow.x, v.arrow.y, v.arrow.angle)} fill={color} />
-                    <text
-                      x={v.label.x}
-                      y={v.label.y - 2}
-                      textAnchor="middle"
-                      fontSize={13}
-                      fontFamily="ui-monospace, Consolas, monospace"
-                      fill={color}
-                    >
-                      {label}
-                    </text>
-                  </g>
-                );
-              }
-              const v = normalEdgeViz(f, t, groups.some((o) => o.from === t.id && o.to === f.id));
-              return (
-                <g key={g.key}>
-                  <path d={v.d} fill="none" stroke={color} strokeWidth={2} />
-                  <polygon points={arrowPoints(v.arrow.x, v.arrow.y, v.arrow.angle)} fill={color} />
-                  <text
-                    x={v.label.x}
-                    y={v.label.y}
-                    textAnchor="middle"
-                    fontSize={13}
-                    fontFamily="ui-monospace, Consolas, monospace"
-                    fill={color}
-                  >
-                    {label}
-                  </text>
-                </g>
-              );
-            })}
-
-            {/* temp transition line while dragging */}
-            {drag && drag.type === "transition" && nodeMap.get(drag.from) && (
-              <line
-                x1={nodeMap.get(drag.from)!.x}
-                y1={nodeMap.get(drag.from)!.y}
-                x2={drag.x}
-                y2={drag.y}
-                stroke="#6366f1"
-                strokeWidth={2}
-                strokeDasharray="5 5"
-              />
-            )}
-
-            {/* nodes */}
-            {nodes.map((n) => {
-              const isActive = activeSet.has(n.id);
-              const isSel = n.id === selectedId;
-              const fill = isActive ? "#bbf7d0" : "#ffffff";
-              const stroke = isSel ? "#2563eb" : isActive ? "#16a34a" : "#475569";
-              const sw = isSel ? 3 : isActive ? 2.5 : 2;
-              return (
-                <g key={n.id}>
-                  {n.accept && <circle cx={n.x} cy={n.y} r={R + 6} fill="none" stroke={stroke} strokeWidth={sw} />}
-                  <circle cx={n.x} cy={n.y} r={R} fill={fill} stroke={stroke} strokeWidth={sw} />
-                  <text
-                    x={n.x}
-                    y={n.y + 4}
-                    textAnchor="middle"
-                    fontSize={14}
-                    fontFamily="ui-monospace, Consolas, monospace"
-                    fill="#0f172a"
-                  >
-                    {n.label}
-                  </text>
-                </g>
-              );
-            })}
-
-            {/* start arrows */}
-            {nodes
-              .filter((n) => n.start)
-              .map((n) => (
-                <g key={"start-" + n.id}>
-                  <line x1={n.x - R - 22} y1={n.y} x2={n.x - R} y2={n.y} stroke="#0f172a" strokeWidth={2} />
-                  <polygon points={arrowPoints(n.x - R, n.y, 0)} fill="#0f172a" />
-                </g>
-              ))}
-          </svg>
+    <section className="lab-shell" aria-label="Automaton editor and simulator">
+      <div className="lab-toolbar">
+        <div className="tool-group" role="group" aria-label="Canvas tools">
+          {(
+            [
+              ["select", "Select", "cursor"],
+              ["state", "Add state", "circle"],
+              ["transition", "Connect", "connect"],
+              ["delete", "Delete", "trash"],
+            ] as [Mode, string, IconName][]
+          ).map(([value, label, icon]) => (
+            <button
+              key={value}
+              className="tool-button"
+              aria-pressed={mode === value}
+              onClick={() => setMode(value)}
+            >
+              <Icon name={icon} size={18} />
+              {label}
+            </button>
+          ))}
         </div>
+        <label className="lab-preset">
+          Example machine
+          <select
+            value={presetName}
+            onChange={(e) => loadPreset(e.target.value)}
+          >
+            <option value="" disabled>
+              Custom machine
+            </option>
+            <option value="dfa-ab">Ends with ab · DFA</option>
+            <option value="nfa-ab">Ends with ab · NFA</option>
+            <option value="enfa-ab">a*b · ε-NFA</option>
+          </select>
+        </label>
       </div>
-
-      {/* controls */}
-      <div className="flex flex-col gap-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <div className="flex flex-wrap gap-1.5">
-            {(
-              [
-                ["select", "Select / Move"],
-                ["state", "＋ Add state"],
-                ["transition", "→ Transition"],
-                ["delete", "✕ Delete"],
-              ] as [Mode, string][]
-            ).map(([m, label]) => (
-              <button
-                key={m}
-                onClick={() => setMode(m)}
-                className={`rounded-md border px-2.5 py-1.5 text-xs font-medium ${
-                  mode === m ? "border-accent bg-accent text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+      <div className="lab-workspace">
+        <div className="lab-canvas-column">
+          <div className="canvas-heading">
+            <span>
+              <Icon name="connect" size={17} />
+              Your machine
+              <span className="badge">
+                {nodes.length
+                  ? transitions.some((t) => t.symbol === EPS)
+                    ? "ε-NFA"
+                    : isDeterministic(automaton)
+                      ? "DFA"
+                      : "NFA"
+                  : "New machine"}
+              </span>
+            </span>
+            <span className="canvas-count">
+              {nodes.length} states · {transitions.length} transitions
+            </span>
           </div>
-          <label className="mt-3 flex items-center gap-2 text-sm text-slate-600">
-            symbol
+          <div className="canvas-scroll">
+            <div className="canvas-surface">
+              <svg
+                aria-label="Automaton drawing canvas. Use the state and connection controls for keyboard editing."
+                ref={svgRef}
+                viewBox="0 0 960 560"
+                className="lab-grid absolute inset-0 h-full w-full touch-none"
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                onPointerLeave={() => setDrag(null)}
+                style={{
+                  cursor:
+                    mode === "select"
+                      ? "default"
+                      : mode === "delete"
+                        ? "not-allowed"
+                        : "crosshair",
+                }}
+              >
+                {/* edges */}
+                {groups.map((g) => {
+                  const f = nodeMap.get(g.from);
+                  const t = nodeMap.get(g.to);
+                  if (!f || !t) return null;
+                  const isActive = g.transitions.some((tr) =>
+                    usedKeys.has(`${tr.from}\u0000${tr.symbol}\u0000${tr.to}`),
+                  );
+                  const color = isActive ? "#17765a" : "#64748b";
+                  const label = g.symbols.slice().sort().join(",");
+                  if (f.id === t.id) {
+                    const v = selfLoopViz(f);
+                    return (
+                      <g key={g.key}>
+                        <circle
+                          cx={v.cx}
+                          cy={v.cy}
+                          r={v.r}
+                          fill="none"
+                          stroke={color}
+                          strokeWidth={2}
+                        />
+                        <polygon
+                          points={arrowPoints(
+                            v.arrow.x,
+                            v.arrow.y,
+                            v.arrow.angle,
+                          )}
+                          fill={color}
+                        />
+                        <text
+                          x={v.label.x}
+                          y={v.label.y - 2}
+                          textAnchor="middle"
+                          fontSize={18}
+                          fontFamily="var(--font-jetbrains), monospace"
+                          fill={color}
+                        >
+                          {label}
+                        </text>
+                      </g>
+                    );
+                  }
+                  const v = normalEdgeViz(
+                    f,
+                    t,
+                    groups.some((o) => o.from === t.id && o.to === f.id),
+                  );
+                  return (
+                    <g key={g.key}>
+                      <path
+                        d={v.d}
+                        fill="none"
+                        stroke={color}
+                        strokeWidth={2}
+                      />
+                      <polygon
+                        points={arrowPoints(
+                          v.arrow.x,
+                          v.arrow.y,
+                          v.arrow.angle,
+                        )}
+                        fill={color}
+                      />
+                      <text
+                        x={v.label.x}
+                        y={v.label.y}
+                        textAnchor="middle"
+                        fontSize={18}
+                        fontFamily="var(--font-jetbrains), monospace"
+                        fill={color}
+                      >
+                        {label}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {/* temp transition line while dragging */}
+                {drag &&
+                  drag.type === "transition" &&
+                  nodeMap.get(drag.from) && (
+                    <line
+                      x1={nodeMap.get(drag.from)!.x}
+                      y1={nodeMap.get(drag.from)!.y}
+                      x2={drag.x}
+                      y2={drag.y}
+                      stroke="#6366f1"
+                      strokeWidth={2}
+                      strokeDasharray="5 5"
+                    />
+                  )}
+
+                {/* nodes */}
+                {nodes.map((n) => {
+                  const isActive = activeSet.has(n.id);
+                  const isSel = n.id === selectedId;
+                  const fill = isActive ? "#e3f4ec" : "#ffffff";
+                  const stroke = isSel
+                    ? "#5750d7"
+                    : isActive
+                      ? "#17765a"
+                      : "#475569";
+                  const sw = isSel ? 3 : isActive ? 2.5 : 2;
+                  return (
+                    <g
+                      key={n.id}
+                      tabIndex={0}
+                      role="button"
+                      aria-label={
+                        n.label +
+                        (n.start ? ", start state" : "") +
+                        (n.accept ? ", accepting state" : "")
+                      }
+                      aria-pressed={isSel}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedId(n.id);
+                        }
+                      }}
+                    >
+                      {n.accept && (
+                        <circle
+                          cx={n.x}
+                          cy={n.y}
+                          r={R + 6}
+                          fill="none"
+                          stroke={stroke}
+                          strokeWidth={sw}
+                        />
+                      )}
+                      <circle
+                        cx={n.x}
+                        cy={n.y}
+                        r={R}
+                        fill={fill}
+                        stroke={stroke}
+                        strokeWidth={sw}
+                      />
+                      <text
+                        x={n.x}
+                        y={n.y + 4}
+                        textAnchor="middle"
+                        fontSize={18}
+                        fontFamily="var(--font-jetbrains), monospace"
+                        fill="#0f172a"
+                      >
+                        {n.label}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {/* start arrows */}
+                {nodes
+                  .filter((n) => n.start)
+                  .map((n) => (
+                    <g key={"start-" + n.id}>
+                      <line
+                        x1={n.x - R - 22}
+                        y1={n.y}
+                        x2={n.x - R}
+                        y2={n.y}
+                        stroke="#0f172a"
+                        strokeWidth={2}
+                      />
+                      <polygon
+                        points={arrowPoints(n.x - R, n.y, 0)}
+                        fill="#0f172a"
+                      />
+                    </g>
+                  ))}
+              </svg>
+            </div>
+          </div>
+          <div className="canvas-hint">
+            <Icon name="info" size={15} />
+            {mode === "select"
+              ? "Select a state to edit it. Drag to move it."
+              : mode === "state"
+                ? "Click an empty spot to add a state. The first state is the start."
+                : mode === "transition"
+                  ? "Drag from one state to another. Use the same state for a loop."
+                  : "Click a state or a transition label to remove it."}
+          </div>
+          <section className="sim-panel" aria-label="String simulation">
+            <div className="sim-input-row">
+              <label>
+                <span className="field-label">Test a string</span>
+                <input
+                  className="field mono"
+                  value={input}
+                  onChange={(e) => {
+                    setInput(e.target.value);
+                    setStepIndex(0);
+                    setRunning(false);
+                  }}
+                  placeholder="e.g. aab"
+                  spellCheck={false}
+                  autoComplete="off"
+                />
+              </label>
+              <div className="sim-controls">
+                <button
+                  className="button primary"
+                  onClick={run}
+                  disabled={!sim}
+                >
+                  <Icon name={running ? "pause" : "play"} size={17} />
+                  {running ? "Pause" : "Run"}
+                </button>
+                <button
+                  className="button"
+                  onClick={stepForward}
+                  disabled={!sim || finalStep}
+                >
+                  <Icon name="step" size={17} />
+                  Step
+                </button>
+                <button
+                  className="button icon-only"
+                  aria-label="Reset simulation"
+                  onClick={() => {
+                    setStepIndex(0);
+                    setRunning(false);
+                  }}
+                >
+                  <Icon name="reset" size={18} />
+                </button>
+              </div>
+            </div>
+            <div className="sim-trace">
+              <span className="muted" style={{ fontSize: ".75rem" }}>
+                INPUT
+              </span>
+              <div
+                className="demo-tape"
+                aria-label={`Input: ${input || "empty string"}`}
+              >
+                {Array.from(input).map((ch, i) => (
+                  <span
+                    className={`tape-cell ${sim && i < idx ? "consumed" : sim && i === idx ? "current" : ""}`}
+                    key={i}
+                  >
+                    {ch}
+                  </span>
+                ))}
+                {!input && <span className="tape-cell">ε</span>}
+              </div>
+              <span className="sim-read">
+                {idx} / {Array.from(input).length} symbols read
+              </span>
+            </div>
+            <div
+              className={`sim-status ${finalStep ? (sim?.accepted ? "success" : "failure") : ""}`}
+              role="status"
+            >
+              <Icon
+                name={finalStep ? (sim?.accepted ? "check" : "close") : "info"}
+                size={19}
+              />
+              <div>
+                <strong>
+                  {!sim
+                    ? "Choose a start state to begin"
+                    : finalStep
+                      ? sim.accepted
+                        ? "String accepted"
+                        : "String rejected"
+                      : idx === 0
+                        ? "Ready when you are"
+                        : "Following the string"}
+                </strong>
+                <p>
+                  {!sim
+                    ? "Add a state, select it, and choose Make start."
+                    : finalStep
+                      ? sim.accepted
+                        ? "All input has been read. At least one active state is accepting."
+                        : "All input has been read. No active state is accepting."
+                      : `Active states: {${active.join(", ") || "∅"}}. ${idx === 0 ? "Press Run to animate, or Step to go one symbol at a time." : `Just read “${sim.steps[idx].symbol}”.`}`}
+                </p>
+              </div>
+            </div>
+          </section>
+        </div>
+        <aside className="lab-inspector" aria-label="Machine settings">
+          <section className="inspector-section">
+            <h2>State settings</h2>
+            <label className="field-label" htmlFor="selected-state">
+              Selected state
+            </label>
+            <select
+              className="field"
+              id="selected-state"
+              value={selectedId ?? ""}
+              onChange={(e) => setSelectedId(e.target.value || null)}
+            >
+              <option value="">Select a state…</option>
+              {nodes.map((n) => (
+                <option key={n.id} value={n.id}>
+                  {n.label}
+                  {n.start ? " · start" : ""}
+                  {n.accept ? " · accepting" : ""}
+                </option>
+              ))}
+            </select>
+            <div className="inspector-actions">
+              <button
+                className={`button small ${selected?.start ? "pressed" : ""}`}
+                disabled={!selected}
+                onClick={() => {
+                  resetPlayback();
+                  setNodes((ns) =>
+                    ns.map((n) => ({ ...n, start: n.id === selectedId })),
+                  );
+                }}
+              >
+                <Icon name="start" size={17} />
+                {selected?.start ? "Start state" : "Make start"}
+              </button>
+              <button
+                className={`button small ${selected?.accept ? "pressed" : ""}`}
+                disabled={!selected}
+                aria-pressed={!!selected?.accept}
+                onClick={() => {
+                  resetPlayback();
+                  setNodes((ns) =>
+                    ns.map((n) =>
+                      n.id === selectedId ? { ...n, accept: !n.accept } : n,
+                    ),
+                  );
+                }}
+              >
+                <Icon name="accept" size={17} />
+                {selected?.accept ? "Accepting state" : "Make accepting"}
+              </button>
+              <button
+                className="button small danger"
+                disabled={!selected}
+                onClick={() => selectedId && removeState(selectedId)}
+              >
+                <Icon name="trash" size={17} />
+                Delete state
+              </button>
+            </div>
+            <button
+              className="text-link"
+              style={{
+                marginTop: 13,
+                border: 0,
+                background: "none",
+                padding: 0,
+              }}
+              onClick={() =>
+                addNode(
+                  130 + (nodes.length % 4) * 180,
+                  180 + Math.floor(nodes.length / 4) * 85,
+                )
+              }
+            >
+              <Icon name="circle" size={16} />
+              Add a state here
+            </button>
+          </section>
+          <section className="inspector-section">
+            <h2>Connect states</h2>
+            <label className="field-label" htmlFor="transition-symbol">
+              Transition symbol
+            </label>
             <input
+              id="transition-symbol"
+              className="field mono"
               value={symbol}
               onChange={(e) => setSymbol(e.target.value)}
-              className="w-16 rounded-md border border-slate-300 px-2 py-1 text-sm"
               aria-invalid={normalizedSymbol === null}
-              aria-describedby={normalizedSymbol === null ? "transition-symbol-error" : undefined}
-              title="Symbol for the next transition. Leave empty (or type ε / eps) for an epsilon transition."
+              aria-describedby={
+                normalizedSymbol === null
+                  ? "transition-symbol-error"
+                  : "transition-symbol-help"
+              }
+              spellCheck={false}
+              autoComplete="off"
             />
-          </label>
-          {normalizedSymbol === null && (
-            <p id="transition-symbol-error" role="alert" className="mt-2 text-xs text-red-600">
-              Use one symbol, or leave empty / type ε for an epsilon transition.
-            </p>
-          )}
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <div className="flex flex-wrap gap-1.5">
-            {(["dfa-ab", "nfa-ab", "enfa-ab"] as const).map((p) => (
-              <button
-                key={p}
-                onClick={() => loadPreset(p)}
-                className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+            {normalizedSymbol === null ? (
+              <p
+                id="transition-symbol-error"
+                role="alert"
+                className="field-error"
               >
-                {p === "dfa-ab" ? "Ends with ab · DFA" : p === "nfa-ab" ? "Ends with ab · NFA" : "a*b · ε-NFA"}
-              </button>
-            ))}
-          </div>
-          <button
-            onClick={() => {
-              resetPlayback();
-              setNodes([]);
-              setTransitions([]);
-              setSelectedId(null);
-              labelCounter.current = 0;
-            }}
-            className="mt-2 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-          >
-            Clear all
-          </button>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <label className="flex items-center gap-2 text-sm text-slate-600">
-            Input string
-            <input
-              value={input}
-              onChange={(e) => {
-                setInput(e.target.value);
-                setStepIndex(0);
-                setRunning(false);
-              }}
-              placeholder="e.g. aab"
-              className="w-28 rounded-md border border-slate-300 px-2 py-1 text-sm"
-            />
-          </label>
-          <div className="mt-3 flex gap-2">
-            <button
-              disabled={!sim}
-              onClick={stepForward}
-              className="flex-1 rounded-md bg-accent px-2 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
+                Use one symbol, or ε for an epsilon transition.
+              </p>
+            ) : (
+              <p id="transition-symbol-help" className="field-help">
+                One symbol, or leave empty for ε.
+              </p>
+            )}
+            <label
+              className="field-label"
+              style={{ marginTop: 14 }}
+              htmlFor="target-state"
             >
-              Step
-            </button>
-            <button
-              disabled={!sim || running}
-              onClick={run}
-              className="flex-1 rounded-md bg-accent px-2 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
+              From {selected?.label ?? "selected state"} to
+            </label>
+            <select
+              className="field"
+              id="target-state"
+              value={nodes.some((n) => n.id === targetId) ? targetId : ""}
+              onChange={(e) => setTargetId(e.target.value)}
             >
-              Run ▶
-            </button>
+              <option value="">Choose target…</option>
+              {nodes.map((n) => (
+                <option key={n.id} value={n.id}>
+                  {n.label}
+                </option>
+              ))}
+            </select>
             <button
-              onClick={() => {
-                setStepIndex(0);
-                setRunning(false);
-              }}
-              className="flex-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+              className="button small"
+              style={{ width: "100%", marginTop: 10 }}
+              disabled={
+                !selected ||
+                !nodes.some((n) => n.id === targetId) ||
+                normalizedSymbol === null
+              }
+              onClick={() => selectedId && addTransition(selectedId, targetId)}
             >
-              Reset
+              <Icon name="connect" size={17} />
+              Add transition
             </button>
-          </div>
-          <div
-            className={`mt-3 min-h-[3rem] rounded-md border p-2 font-mono text-xs leading-relaxed ${
-              finalStep
-                ? sim?.accepted
-                  ? "border-green-200 bg-green-50 text-green-800"
-                  : "border-red-200 bg-red-50 text-red-800"
-                : "border-indigo-100 bg-indigo-50 text-indigo-900"
-            }`}
-          >
-            {statusText}
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <div className="font-mono text-sm">{selected ? `${selected.label}${selected.start ? " · start" : ""}${selected.accept ? " · accept" : ""}` : "no state selected"}</div>
-          <div className="mt-2 flex flex-col gap-1.5">
+          </section>
+          <section className="inspector-section">
+            <h2>Reading the drawing</h2>
+            <div className="legend">
+              <span>
+                <Icon name="start" size={20} />
+                Start state
+              </span>
+              <span>
+                <Icon name="accept" size={20} />
+                Accepting state
+              </span>
+              <span>
+                <span
+                  style={{
+                    width: 18,
+                    height: 18,
+                    borderRadius: "50%",
+                    border: "2px solid #17765a",
+                    background: "#e3f4ec",
+                    marginInline: 1,
+                  }}
+                />
+                Active state
+              </span>
+            </div>
             <button
-              disabled={!selected}
+              className="button small"
+              style={{ width: "100%", marginTop: 22 }}
               onClick={() => {
                 resetPlayback();
-                setNodes((ns) => ns.map((n) => ({ ...n, start: n.id === selectedId })));
+                setNodes([]);
+                setTransitions([]);
+                setSelectedId(null);
+                setTargetId("");
+                setDrag(null);
+                labelCounter.current = 0;
               }}
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
             >
-              Make start
+              <Icon name="reset" size={16} />
+              Clear the canvas
             </button>
-            <button
-              disabled={!selected}
-              onClick={() => {
-                resetPlayback();
-                setNodes((ns) => ns.map((n) => (n.id === selectedId ? { ...n, accept: !n.accept } : n)));
-              }}
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
-            >
-              Toggle accept
-            </button>
-            <button
-              disabled={!selected}
-              onClick={() => selectedId && removeState(selectedId)}
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-40"
-            >
-              Delete state
-            </button>
-          </div>
-        </div>
+          </section>
+        </aside>
       </div>
-    </div>
+    </section>
   );
 }
