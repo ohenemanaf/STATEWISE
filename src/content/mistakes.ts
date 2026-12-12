@@ -29,4 +29,25 @@ export const mistakes: Mistake[] = [
     correction:
       "Languages like “ends with ab” or “contains a” only work because the machine can stay put while reading many symbols. If q0 has no loop back to itself, it can't read a long string. Check every state for the symbols that should leave it where it is.",
   },
+  {
+    slug: "two-arrows-same-symbol",
+    title: "Two arrows for the same symbol",
+    intuition: "“It's fine — the machine will just pick the right one.”",
+    correction:
+      "Two transitions on the same symbol from the same state make a machine nondeterministic, so it is an NFA, not a DFA. To make it a DFA you must apply subset construction. Determinism is not about the machine “choosing wisely”; it's about there being only one choice.",
+  },
+  {
+    slug: "accepting-start-state",
+    title: "Forgetting the start can accept",
+    intuition: "“The start state is just the entry point — it can't accept anything.”",
+    correction:
+      "If the start state (or anything reachable from it by ε) is accepting, the machine accepts the **empty string**. The start state carries a double circle exactly like any other accepting state — don't forget it when asking whether ε is in the language.",
+  },
+  {
+    slug: "determinize-not-double",
+    title: "Determinizing doesn't just double the states",
+    intuition: "“An NFA with n states becomes a DFA with about 2n states.”",
+    correction:
+      "Subset construction can produce up to **2ⁿ** states, one per subset of NFA states — not 2n. In practice many subsets are unreachable and the DFA is smaller, but the worst case is exponential.",
+  },
 ];
